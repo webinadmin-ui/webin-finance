@@ -110,9 +110,27 @@ verify($dailyNov['days'][14]['chat_count']===1 && $dailyNov['days'][14]['paid_co
 verify($dailyNov['days'][24]['paid_count']===2 && $dailyNov['days'][24]['paid_value']==500,'Nov 25 paid counts');
 verify($dailyNov['totals']['chat_count']===4 && $dailyNov['totals']['paid_count']===3,'Monthly customer chart totals');
 verify(isset($dailyNov['trends']['chat']['direction'],$dailyNov['trends']['paid']['direction']) && $dailyNov['days'][0]['chat_ma7']!==null,'Customer daily trends computed');
-$rendered=view('customer-charts',['customerCharts'=>$dailyNov,'customerCumulative'=>$reports->customerCumulative(),'customerPattern'=>$reports->customerWeeklyPattern('all','2026-11')])->render();
-verify(str_contains($rendered,'Berdasarkan chat pertama kali') && str_contains($rendered,'Berdasarkan pembayaran pertama kali') && str_contains($rendered,'trend-svg') && str_contains($rendered,'Pola mingguan dalam bulan') && str_contains($rendered,'Grafik pelanggan akumulasi semua bulan'),'Customer charts view renders');
-echo "Monthly sales, customer daily charts and stop subscription checks passed.\n";
+$rendered=view('customer-charts',['customerComposition'=>$reports->customerComposition(2026,'chat'),'customerCharts'=>$dailyNov,'customerCumulative'=>$reports->customerCumulative(),'customerPattern'=>$reports->customerWeeklyPattern('all','2026-11')])->render();
+verify(str_contains($rendered,'Komposisi tipe pelanggan bulanan') && str_contains($rendered,'plot composition') && str_contains($rendered,'Berdasarkan chat pertama kali') && str_contains($rendered,'Berdasarkan pembayaran pertama kali') && str_contains($rendered,'trend-svg') && str_contains($rendered,'Pola mingguan dalam bulan') && str_contains($rendered,'Grafik pelanggan akumulasi semua bulan'),'Customer charts view renders');
+DB::table('orders')->insert(['order_id'=>'ORD-ORG','customer'=>'C-ORG','domain'=>'organik.test','source'=>'Organik',
+    'kind'=>'Baru','status'=>'Bayar','chat'=>'2026-10-10','paid'=>'2026-10-12','value'=>250]);
+$compChat=$reports->customerComposition(2026,'chat');
+verify($compChat['months'][9]['organik']===1 && $compChat['months'][10]['google_ads']===3 && $compChat['months'][10]['repeat_order']===1,'Customer composition chat counts');
+$compPaid=$reports->customerComposition(2026,'paid');
+verify($compPaid['months'][9]['google_ads']===1 && $compPaid['months'][9]['organik']===1 && $compPaid['months'][10]['google_ads']===2 && $compPaid['months'][10]['repeat_order']===1,'Customer composition paid counts');
+
+DB::table('journal')->insert(['date'=>'2026-11-12','debit'=>'6101','credit'=>'1101','amount'=>120,'purpose'=>'general']);
+$pl2026=$reports->monthlyProfitLoss(2026);
+verify($pl2026['months'][10]['expense']==-120 && $pl2026['months'][10]['profit']==$pl2026['months'][10]['revenue']-120,'Monthly profit/loss Nov 2026');
+$dashHtml=view('dashboard',[
+    'from'=>'2026-11-01','to'=>'2026-11-30',
+    'alerts'=>App\SubscriptionAlerts::counts($today),
+    'acquisition'=>$reports->acquisition('2026-11-01','2026-11-30'),
+    'monthlySales'=>$reports->monthlySales(2026),
+    'monthlyProfitLoss'=>$pl2026,
+]+$reports->finance('2026-11-01','2026-11-30'))->render();
+verify(str_contains($dashHtml,'Laba rugi bulanan (2026)') && str_contains($dashHtml,'plot laba-rugi-monthly') && str_contains($dashHtml,'zero-line') && str_contains($dashHtml,'lr-pos') && str_contains($dashHtml,'lr-neg') && str_contains($dashHtml,'Laba bersih'),'Dashboard monthly laba rugi chart renders');
+echo "Monthly sales, customer daily charts, composition and laba rugi chart checks passed.\n";
 
 $delPay1=(string)Illuminate\Support\Str::uuid();
 $delPay2=(string)Illuminate\Support\Str::uuid();

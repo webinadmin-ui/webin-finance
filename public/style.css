@@ -373,13 +373,25 @@ legend {
 }
 
 .swatch.rev,
-.swatch.chat {
+.swatch.chat,
+.swatch.gads,
+.swatch.lr-net {
     background: #185a48
 }
 
 .swatch.ord,
-.swatch.paid {
+.swatch.paid,
+.swatch.org,
+.swatch.lr-pos {
     background: #78b865
+}
+
+.swatch.rep {
+    background: #d97706
+}
+
+.swatch.lr-neg {
+    background: #c0463a
 }
 
 .swatch.mid {
@@ -424,6 +436,16 @@ legend {
     padding-bottom: 36px
 }
 
+.y-axis.lr,
+.y-axis.lr-monthly {
+    min-width: 72px;
+    padding-bottom: 36px
+}
+
+.y-axis.lr-monthly {
+    padding-bottom: 24px
+}
+
 .plot-scroll {
     overflow-x: auto;
     padding: 74px 0 4px;
@@ -459,6 +481,41 @@ legend {
     height: 168px;
     min-width: 0;
     margin-bottom: 36px
+}
+
+.plot.composition {
+    grid-template-columns: repeat(12, minmax(48px, 1fr));
+    min-width: 660px
+}
+
+.plot.laba-rugi-monthly {
+    grid-template-columns: repeat(12, minmax(48px, 1fr));
+    min-width: 660px
+}
+
+.plot.laba-rugi {
+    grid-template-columns: repeat(var(--cols, 9), minmax(58px, 1fr));
+    height: 220px;
+    min-width: 560px;
+    margin-bottom: 36px
+}
+
+.zero-overlay {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    width: calc(100% - 16px);
+    height: calc(100% - 8px);
+    pointer-events: none;
+    z-index: 1
+}
+
+.zero-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 1.5px;
+    background: #8aa096
 }
 
 .trend-svg {
@@ -538,6 +595,29 @@ legend {
     padding: 0 2px
 }
 
+.plot.composition .bars {
+    gap: 3px;
+    padding: 0 4px
+}
+
+.bars.diverging {
+    position: relative;
+    display: block;
+    padding: 0 4px
+}
+
+.bars.diverging.multi {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 3px;
+    padding: 0 4px
+}
+
+.bar-slot {
+    position: relative;
+    height: 100%
+}
+
 .month-col:hover .bars,
 .month-col:focus-within .bars {
     background: #f4f7f4
@@ -551,18 +631,65 @@ legend {
     transition: opacity .15s
 }
 
+.plot.composition .bar-col {
+    max-width: 14px
+}
+
+.bars.diverging .bar-col {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 24px;
+    min-width: 10px;
+    max-width: calc(100% - 10px)
+}
+
+.bars.diverging.multi .bar-col {
+    left: 0;
+    right: 0;
+    transform: none;
+    width: auto;
+    min-width: 6px;
+    max-width: 14px;
+    margin: 0 auto
+}
+
+.bars.diverging .bar-col.pos {
+    border-radius: 4px 4px 0 0
+}
+
+.bars.diverging .bar-col.neg {
+    border-radius: 0 0 4px 4px
+}
+
 .plot.weekly .bar-col {
     max-width: 38px
 }
 
 .bar-col.rev,
-.bar-col.chat {
+.bar-col.chat,
+.bar-col.gads,
+.bar-col.lr-net {
     background: #185a48
 }
 
 .bar-col.ord,
-.bar-col.paid {
+.bar-col.paid,
+.bar-col.org,
+.bar-col.lr-pos {
     background: #78b865
+}
+
+.bar-col.rep {
+    background: #d97706
+}
+
+.bar-col.lr-neg {
+    background: #c0463a
+}
+
+.bar-col.lr-net-loss {
+    background: #8f251e
 }
 
 .bar-col.mid {
@@ -588,6 +715,22 @@ legend {
     line-height: 1.15;
     text-align: center;
     white-space: nowrap
+}
+
+.plot.laba-rugi .m-label {
+    bottom: -34px;
+    width: 100%;
+    line-height: 1.15;
+    text-align: center;
+    font-size: 11px
+}
+
+.line.total {
+    border-top: 1px solid #d8e1dc;
+    border-bottom: 0;
+    margin-top: 4px;
+    padding-top: 12px;
+    font-weight: 700
 }
 
 .plot.daily .m-label small,

@@ -40,7 +40,8 @@ Route::middleware(\App\AdminAccess::class)->group(function(){
         $from=$r->input('from') ?: now()->startOfMonth()->toDateString(); $to=$r->input('to') ?: now()->endOfMonth()->toDateString();
         $chartYear=(int)($r->input('chart_year') ?: substr($to,0,4));
         return view('dashboard',['from'=>$from,'to'=>$to,'alerts'=>SubscriptionAlerts::counts(CarbonImmutable::today()),
-            'acquisition'=>$reports->acquisition($from,$to),'monthlySales'=>$reports->monthlySales($chartYear)]+$reports->finance($from,$to));
+            'acquisition'=>$reports->acquisition($from,$to),'monthlySales'=>$reports->monthlySales($chartYear),
+            'monthlyProfitLoss'=>$reports->monthlyProfitLoss($chartYear)]+$reports->finance($from,$to));
     });
     Route::view('/import','import');
     Route::post('/import',function(Request $r,Workbook $reader){
@@ -108,11 +109,18 @@ Route::middleware(\App\AdminAccess::class)->group(function(){
     });
     Route::get('/records/{table}',function(Request $r,string $table,Reports $reports){
         $layout=Records::layouts()[$table]; $key=match($table){'journal'=>'id','orders'=>'order_id','ads'=>'month'};
-        $chartMonth=null; $chartRange='all';
+        $chartMonth=null; $chartRange='all'; $chartYear=null; $chartBasis='chat';
         if($table==='orders'){
-            $r->validate(['chart_month'=>'nullable|date_format:Y-m','chart_range'=>'nullable|in:all,6m,3m,month']);
+            $r->validate([
+                'chart_month'=>'nullable|date_format:Y-m',
+                'chart_range'=>'nullable|in:all,6m,3m,month',
+                'chart_year'=>'nullable|integer|min:2000|max:2100',
+                'chart_basis'=>'nullable|in:chat,paid',
+            ]);
             $chartMonth=$r->input('chart_month') ?: now('Asia/Jakarta')->format('Y-m');
             $chartRange=$r->input('chart_range') ?: 'all';
+            $chartYear=(int)($r->input('chart_year') ?: substr($chartMonth,0,4));
+            $chartBasis=$r->input('chart_basis') ?: 'chat';
         }
         $q=DB::table($table);
         if($term=$r->input('q')) $q->where(function($q)use($layout,$term){
@@ -124,6 +132,7 @@ Route::middleware(\App\AdminAccess::class)->group(function(){
             'customers'=>in_array($table,['journal','orders'],true) ? DB::table('orders')->distinct()->orderBy('customer')->pluck('customer') : collect(),
             'orderChoices'=>$table==='journal' ? DB::table('orders')->select('order_id','domain','package','customer')->orderBy('domain')->get() : [],
             'accounts'=>DB::table('accounts')->orderBy('code')->get(),
+            'customerComposition'=>$table==='orders' ? $reports->customerComposition($chartYear,$chartBasis) : null,
             'customerCharts'=>$table==='orders' ? $reports->customerDaily($chartMonth) : null,
             'customerCumulative'=>$table==='orders' ? $reports->customerCumulative() : null,
             'customerPattern'=>$table==='orders' ? $reports->customerWeeklyPattern($chartRange,$chartMonth) : null]);
