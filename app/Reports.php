@@ -93,6 +93,106 @@ class Reports
         return ['year'=>$year,'months'=>array_values($months),'totals'=>$totals,'available_years'=>$availableYears];
     }
 
+    public function monthlyProfitLoss(int $year): array {
+        $start=sprintf('%04d-01-01',$year); $end=sprintf('%04d-12-31',$year);
+        $labels=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        $months=[];
+        for($m=1;$m<=12;$m++){
+            $months[$m]=['month'=>$m,'key'=>sprintf('%04d-%02d',$year,$m),'label'=>$labels[$m-1],
+                'revenue'=>0.0,'hpp'=>0.0,'opex'=>0.0,'expense'=>0.0,'profit'=>0.0];
+        }
+        foreach(DB::table('journal')->whereBetween('date',[$start,$end])->select('date','debit','credit','amount')->cursor() as $entry){
+            $m=(int)substr((string)$entry->date,5,2);
+            if(!isset($months[$m])) continue;
+            $amt=(float)$entry->amount;
+            foreach(['credit'=>1,'debit'=>-1] as $side=>$sign){
+                $class=(int)substr((string)$entry->$side,0,1);
+                if($class<4) continue;
+                $delta=$sign*$amt;
+                if(in_array($class,[4,7],true)){
+                    $months[$m]['revenue']+=$delta;
+                }else{
+                    $months[$m]['expense']+=$delta;
+                    if($class===5) $months[$m]['hpp']+=$delta;
+                    else $months[$m]['opex']+=$delta;
+                }
+            }
+        }
+        foreach($months as &$row){
+            $row['profit']=$row['revenue']+$row['expense'];
+        }
+        unset($row);
+        $totals=[
+            'revenue'=>array_sum(array_column($months,'revenue')),
+            'hpp'=>array_sum(array_column($months,'hpp')),
+            'opex'=>array_sum(array_column($months,'opex')),
+            'expense'=>array_sum(array_column($months,'expense')),
+            'profit'=>array_sum(array_column($months,'profit')),
+        ];
+        $jRange=DB::table('journal')->selectRaw('min(date) as min_d, max(date) as max_d')->first();
+        $years=[$year,(int)date('Y')];
+        foreach([$jRange?->min_d,$jRange?->max_d] as $d){
+            if($d && strlen((string)$d)>=4) $years[]=(int)substr((string)$d,0,4);
+        }
+        $availableYears=range(min($years),max($years));
+        rsort($availableYears);
+        return ['year'=>$year,'months'=>array_values($months),'totals'=>$totals,'available_years'=>$availableYears];
+    }
+
+    public function customerComposition(int $year,string $basis='chat'): array {
+        $basis=$basis==='paid'?'paid':'chat';
+        $start=sprintf('%04d-01-01',$year); $end=sprintf('%04d-12-31',$year);
+        $labels=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+        $months=[];
+        for($m=1;$m<=12;$m++){
+            $months[$m]=[
+                'month'=>$m,
+                'key'=>sprintf('%04d-%02d',$year,$m),
+                'label'=>$labels[$m-1],
+                'google_ads'=>0,
+                'organik'=>0,
+                'repeat_order'=>0,
+                'other'=>0,
+                'total'=>0,
+            ];
+        }
+        $query=$basis==='paid'
+            ? DB::table('orders')->where('status','Bayar')->whereBetween('paid',[$start,$end])->select('paid as ref_date','source','kind')
+            : DB::table('orders')->whereBetween('chat',[$start,$end])->select('chat as ref_date','source','kind');
+        foreach($query->cursor() as $order){
+            $m=(int)substr((string)$order->ref_date,5,2);
+            if(!isset($months[$m])) continue;
+            $type=$this->classifyCustomerType($order->source??null,$order->kind??null);
+            $months[$m][$type]++;
+            if($type!=='other') $months[$m]['total']++;
+        }
+        $totals=[
+            'google_ads'=>array_sum(array_column($months,'google_ads')),
+            'organik'=>array_sum(array_column($months,'organik')),
+            'repeat_order'=>array_sum(array_column($months,'repeat_order')),
+            'other'=>array_sum(array_column($months,'other')),
+            'total'=>array_sum(array_column($months,'total')),
+        ];
+        $cRange=DB::table('orders')->whereNotNull('chat')->selectRaw('min(chat) as min_d, max(chat) as max_d')->first();
+        $pRange=DB::table('orders')->where('status','Bayar')->whereNotNull('paid')->selectRaw('min(paid) as min_d, max(paid) as max_d')->first();
+        $years=[$year,(int)date('Y')];
+        foreach([$cRange?->min_d,$cRange?->max_d,$pRange?->min_d,$pRange?->max_d] as $d){
+            if($d && strlen((string)$d)>=4) $years[]=(int)substr((string)$d,0,4);
+        }
+        $availableYears=range(min($years),max($years));
+        rsort($availableYears);
+        return ['year'=>$year,'basis'=>$basis,'months'=>array_values($months),'totals'=>$totals,'available_years'=>$availableYears];
+    }
+
+    private function classifyCustomerType(?string $source,?string $kind): string {
+        $s=mb_strtolower(trim((string)($source??'')));
+        $k=mb_strtolower(trim((string)($kind??'')));
+        if($k==='repeat order' || $s==='repeat order') return 'repeat_order';
+        if($s==='google ads') return 'google_ads';
+        if($s==='organik' || $s==='organic') return 'organik';
+        return 'other';
+    }
+
     public function customerDaily(string $month): array {
         $anchor=\Carbon\CarbonImmutable::parse($month.'-01');
         $start=$anchor->startOfMonth()->toDateString();

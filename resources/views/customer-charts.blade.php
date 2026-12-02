@@ -1,3 +1,58 @@
+@if(!empty($customerComposition))
+<?php
+$compMax=max(0,...array_map(fn($m)=>max($m['google_ads'],$m['organik'],$m['repeat_order']),$customerComposition['months']));
+$compScale=$compMax>0?(int)(ceil($compMax/4)*4):4;
+$compTotal=$customerComposition['totals']['total'];
+$pctShare=fn(int $n,int $den)=>$den>0?number_format(100*$n/$den,1,',','.').'%':'0%';
+?>
+<section class="panel" aria-label="Komposisi tipe pelanggan bulanan">
+<div class="chart-head">
+<div><h2>Komposisi tipe pelanggan bulanan ({{ $customerComposition['year'] }})</h2>
+<p class="chart-sub">Total {{ $customerComposition['year'] }} ({{ $customerComposition['basis']==='paid'?'Tgl bayar · order bayar':'Tgl chat · semua order' }}) · Google Ads: {{ $customerComposition['totals']['google_ads'] }} ({{ $pctShare($customerComposition['totals']['google_ads'],$compTotal) }}) · Organik: {{ $customerComposition['totals']['organik'] }} ({{ $pctShare($customerComposition['totals']['organik'],$compTotal) }}) · Repeat Order: {{ $customerComposition['totals']['repeat_order'] }} ({{ $pctShare($customerComposition['totals']['repeat_order'],$compTotal) }})</p></div>
+<div class="chart-controls">
+<div class="legend">
+<span><i class="swatch gads"></i>Google Ads</span>
+<span><i class="swatch org"></i>Organik</span>
+<span><i class="swatch rep"></i>Repeat Order</span>
+</div>
+<form class="inline" method="get" action="/records/orders">
+@foreach(['q','chart_month','chart_range'] as $param)@if(request()->filled($param))<input type="hidden" name="{{ $param }}" value="{{ request($param) }}">@endif @endforeach
+<select name="chart_basis" aria-label="Basis tanggal komposisi pelanggan" onchange="this.form.submit()">
+<option value="chat" @selected($customerComposition['basis']==='chat')>Tgl chat (semua order)</option>
+<option value="paid" @selected($customerComposition['basis']==='paid')>Tgl bayar (order bayar)</option>
+</select>
+<select name="chart_year" aria-label="Tahun komposisi pelanggan" onchange="this.form.submit()">
+@foreach($customerComposition['available_years'] as $yr)<option value="{{ $yr }}" @selected($yr===$customerComposition['year'])>{{ $yr }}</option>@endforeach
+</select>
+</form>
+</div></div>
+@if($compMax<=0)<p class="chart-sub">Belum ada data pelanggan (Google Ads, Organik, atau Repeat Order) pada tahun {{ $customerComposition['year'] }}.</p>@endif
+<div class="bar-chart">
+<div class="y-axis compact" aria-hidden="true">@foreach([1,0.75,0.5,0.25,0] as $t)<span>{{ $compMax>0?(int)round($compScale*$t):0 }}</span>@endforeach</div>
+<div class="plot-scroll"><div class="plot composition" role="img" aria-label="Grafik multi batang komposisi tipe pelanggan per bulan tahun {{ $customerComposition['year'] }}">
+@foreach($customerComposition['months'] as $m)
+<?php
+$gPct=$m['google_ads']>0?max(2,round(($m['google_ads']/$compScale)*100,2)):0;
+$oPct=$m['organik']>0?max(2,round(($m['organik']/$compScale)*100,2)):0;
+$rPct=$m['repeat_order']>0?max(2,round(($m['repeat_order']/$compScale)*100,2)):0;
+?>
+<div class="month-col" tabindex="0">
+<div class="chart-tip"><strong>{{ $m['label'] }} {{ $customerComposition['year'] }}</strong><br>Google Ads: {{ $m['google_ads'] }} ({{ $pctShare($m['google_ads'],$m['total']) }})<br>Organik: {{ $m['organik'] }} ({{ $pctShare($m['organik'],$m['total']) }})<br>Repeat Order: {{ $m['repeat_order'] }} ({{ $pctShare($m['repeat_order'],$m['total']) }})@if($m['other']>0)<br>Lainnya / Renewal: {{ $m['other'] }}@endif</div>
+<div class="bars">
+<div class="bar-col gads" style="height:{{ $gPct }}%" title="Google Ads {{ $m['label'] }}: {{ $m['google_ads'] }}"></div>
+<div class="bar-col org" style="height:{{ $oPct }}%" title="Organik {{ $m['label'] }}: {{ $m['organik'] }}"></div>
+<div class="bar-col rep" style="height:{{ $rPct }}%" title="Repeat Order {{ $m['label'] }}: {{ $m['repeat_order'] }}"></div>
+</div>
+<span class="m-label">{{ $m['label'] }}</span>
+</div>
+@endforeach
+</div></div></div>
+<details class="chart-details"><summary>Lihat rincian komposisi bulanan</summary><div class="scroll"><table><tr><th>Bulan</th><th>Google Ads</th><th>Organik</th><th>Repeat Order</th><th>Total</th></tr>
+@foreach($customerComposition['months'] as $m)<tr><td>{{ $m['label'] }} {{ $customerComposition['year'] }}</td><td>{{ $m['google_ads'] }}</td><td>{{ $m['organik'] }}</td><td>{{ $m['repeat_order'] }}</td><td>{{ $m['total'] }}</td></tr>@endforeach
+</table></div></details>
+</section>
+@endif
+
 @if(!empty($customerPattern))
 <?php
 $rp=fn($v)=>'Rp '.number_format($v,0,',','.');
@@ -18,7 +73,7 @@ $patternCards=[
 <span><i class="swatch line-ma"></i>Kurva pola</span>
 </div>
 <form class="inline" method="get" action="/records/orders">
-@foreach(['q','chart_month'] as $param)@if(request()->filled($param))<input type="hidden" name="{{ $param }}" value="{{ request($param) }}">@endif @endforeach
+@foreach(['q','chart_month','chart_year','chart_basis'] as $param)@if(request()->filled($param))<input type="hidden" name="{{ $param }}" value="{{ request($param) }}">@endif @endforeach
 <select name="chart_range" aria-label="Rentang analisis mingguan" onchange="this.form.submit()">
 @foreach($rangeLabels as $rk=>$rl)<option value="{{ $rk }}" @selected($customerPattern['range']===$rk)>{{ $rl }}</option>@endforeach
 </select>
@@ -187,7 +242,7 @@ if(!empty($customerCumulative)){
 </div>
 @if($panel['month'])
 <form class="inline" method="get" action="/records/orders">
-@foreach(['q','chart_range'] as $param)@if(request()->filled($param))<input type="hidden" name="{{ $param }}" value="{{ request($param) }}">@endif @endforeach
+@foreach(['q','chart_range','chart_year','chart_basis'] as $param)@if(request()->filled($param))<input type="hidden" name="{{ $param }}" value="{{ request($param) }}">@endif @endforeach
 <input type="month" name="chart_month" value="{{ $panel['month'] }}" aria-label="Bulan grafik pelanggan" onchange="this.form.submit()">
 </form>
 @endif
